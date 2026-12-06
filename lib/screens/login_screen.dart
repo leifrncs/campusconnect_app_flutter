@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:go_router/go_router.dart';
 import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -49,7 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       // 4. Success — navigate to home, clear stack
       if (mounted) {
-        Navigator.pushNamedAndRemoveUntil(context, '/home', (r) => false);
+        context.go('/home');
       }
     } on DioException catch (e) {
       if (mounted) {
@@ -188,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     const Text('No account yet? '),
                     TextButton(
-                      onPressed: () => Navigator.pushNamed(context, '/register'),
+                      onPressed: () => context.push('/register'),
                       child: const Text('Register'),
                     ),
                   ],

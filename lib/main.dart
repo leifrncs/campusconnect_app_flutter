@@ -1,34 +1,22 @@
 import 'package:flutter/material.dart';
-import 'screens/splash_screen.dart';
-import 'screens/login_screen.dart';
-import 'screens/register_screen.dart';
-import 'screens/profile_screen.dart';
-import 'screens/home_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
-final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+import 'app/app.dart';
+import 'features/students/data/datasources/student_local_ds.dart';
+import 'features/students/data/models/student_model.dart';
 
-void main() => runApp(const CampusConnectApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
-class CampusConnectApp extends StatelessWidget {
-  const CampusConnectApp({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: navigatorKey,
-      title: 'CampusConnect',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),
-        useMaterial3: true,
-      ),
-      initialRoute: '/splash', // Always start on SplashScreen
-      routes: {
-        '/splash': (ctx) => const SplashScreen(),
-        '/login': (ctx) => const LoginScreen(),
-        '/register': (ctx) => const RegisterScreen(),
-        '/home': (ctx) => const HomeScreen(),
-        '/profile': (ctx) => const ProfileScreen(),
-      },
-    );
-  }
+  // Initialize Hive offline cache for Module 15 Student CRUD.
+  await Hive.initFlutter();
+  Hive.registerAdapter(StudentModelAdapter());
+  await Hive.openBox<StudentModel>(StudentLocalDataSource.boxName);
+
+  runApp(
+    const ProviderScope(
+      child: CampusConnectApp(),
+    ),
+  );
 }

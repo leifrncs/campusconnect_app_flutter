@@ -4,42 +4,12 @@
 
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
-import '../main.dart' show navigatorKey;
-
-class _AuthInterceptor extends Interceptor {
-  @override
-  void onRequest(
-    RequestOptions options,
-    RequestInterceptorHandler handler,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
-    if (token != null) {
-      options.headers['Authorization'] = 'Bearer $token';
-    }
-    handler.next(options);
-  }
-
-  @override
-  void onError(
-    DioException err,
-    ErrorInterceptorHandler handler,
-  ) async {
-    if (err.response?.statusCode == 401 &&
-        !err.requestOptions.path.contains('/auth/login')) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('auth_token');
-      navigatorKey.currentState?.pushNamedAndRemoveUntil(
-        '/login',
-        (route) => false,
-      );
-    }
-    handler.next(err);
-  }
-}
+import '../core/network/dio_client.dart' show AuthInterceptor;
+import '../core/storage/token_storage.dart';
 
 class AuthService {
   static final AuthService _instance = AuthService._internal();
@@ -48,6 +18,7 @@ class AuthService {
     _init();
   }
 
+  static VoidCallback? onUnauthorized;
   late final Dio _dio;
 
   void _init() {
@@ -60,7 +31,12 @@ class AuthService {
         'Content-Type': 'application/json',
       },
     ));
-    _dio.interceptors.add(_AuthInterceptor());
+    _dio.interceptors.add(
+      AuthInterceptor(
+        onUnauthorized: () => onUnauthorized?.call(),
+        skipLogin401Redirect: true,
+      ),
+    );
   }
 
   // ── LOGIN ────────────────────────────────────────────────────────
@@ -134,14 +110,14 @@ class AuthService {
 
   // ── HELPERS ──────────────────────────────────────────────────────
   Future<void> _saveAuthData(Map<String, dynamic> data) async {
+    await TokenStorage.writeToken(data['token'] as String);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('auth_token', data['token'] as String);
     await prefs.setString('user_data', jsonEncode(data['user']));
   }
 
   Future<void> clearAuthData() async {
+    await TokenStorage.deleteToken();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('auth_token');
     await prefs.remove('user_data');
   }
 }

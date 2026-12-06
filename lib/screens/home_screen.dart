@@ -3,6 +3,7 @@
 // Hosts the five feature screens (including Profile from Module 14).
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../services/api_service.dart';
 import 'announcements_screen.dart';
@@ -90,6 +91,11 @@ class _HomeScreenState extends State<HomeScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.people_outline),
+            tooltip: 'Students',
+            onPressed: () => context.push('/students'),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh badge',

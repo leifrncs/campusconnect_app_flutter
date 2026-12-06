@@ -3,7 +3,9 @@
 
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/storage/token_storage.dart';
 import '../services/auth_service.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -22,11 +24,10 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _checkAuthStatus() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
+    final token = await TokenStorage.readToken();
 
     // No token → go straight to login
-    if (token == null) {
+    if (token == null || token.isEmpty) {
       _goTo('/login');
       return;
     }
@@ -38,7 +39,7 @@ class _SplashScreenState extends State<SplashScreen> {
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
         // Token is expired/revoked — clear it and go to login
-        await prefs.remove('auth_token');
+        await TokenStorage.deleteToken();
         _goTo('/login');
       } else {
         // Network error — show retry
@@ -48,7 +49,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   void _goTo(String route) {
-    if (mounted) Navigator.pushReplacementNamed(context, route);
+    if (mounted) context.go(route);
   }
 
   @override

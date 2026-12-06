@@ -3,50 +3,13 @@
 // Widgets never touch Dio directly — they call methods on ApiService().
 
 import 'package:dio/dio.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
 
 import '../config.dart';
+import '../core/network/dio_client.dart' show AuthInterceptor;
 import '../models/announcement.dart';
 import '../models/event.dart';
 import '../models/schedule.dart';
-// navigatorKey is declared in main.dart and used by the 401 interceptor.
-import '../main.dart' show navigatorKey;
-
-// ── Auth Interceptor ──────────────────────────────────────────────────────────
-// Runs before every request  → injects the stored Bearer token.
-// Runs on every error        → on 401, clears the token and sends the user to /login.
-
-class _AuthInterceptor extends Interceptor {
-  @override
-  void onRequest(
-    RequestOptions options,
-    RequestInterceptorHandler handler,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
-    if (token != null) {
-      options.headers['Authorization'] = 'Bearer $token';
-    }
-    handler.next(options); // proceed with (possibly modified) request
-  }
-
-  @override
-  void onError(
-    DioException err,
-    ErrorInterceptorHandler handler,
-  ) async {
-    if (err.response?.statusCode == 401) {
-      // Token is expired or revoked — clear it and redirect to login.
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('auth_token');
-      navigatorKey.currentState?.pushNamedAndRemoveUntil(
-        '/login',
-        (route) => false, // clear the entire navigation stack
-      );
-    }
-    handler.next(err); // pass error to the calling widget's catch block
-  }
-}
 
 // ── ApiService Singleton ──────────────────────────────────────────────────────
 // One Dio instance shared across the whole app.
@@ -59,6 +22,7 @@ class ApiService {
     _init();
   }
 
+  static VoidCallback? onUnauthorized;
   late final Dio _dio;
 
   void _init() {
@@ -72,7 +36,12 @@ class ApiService {
       },
     ));
 
-    _dio.interceptors.add(_AuthInterceptor());
+    _dio.interceptors.add(
+      AuthInterceptor(
+        onUnauthorized: () => onUnauthorized?.call(),
+        skipLogin401Redirect: false,
+      ),
+    );
 
     // Uncomment during debugging to log every request/response.
     // Remove before committing.
