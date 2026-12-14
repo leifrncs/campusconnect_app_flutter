@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../features/students/presentation/screens/student_list_screen.dart';
 import '../services/api_service.dart';
 import 'announcements_screen.dart';
 import 'events_screen.dart';
@@ -49,6 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   static const _titles = [
+    'Students',
     'Announcements',
     'Events',
     'My Schedule',
@@ -59,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final screens = <Widget>[
+      const StudentListScreen(),
       const AnnouncementsScreen(),
       const EventsScreen(),
       const ScheduleScreen(),
@@ -67,36 +70,39 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(6),
+      appBar: (_currentIndex == 0 || _currentIndex == 5)
+          ? null
+          : AppBar(
+              title: Row(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Icon(Icons.school,
+                        size: 18, color: Color(0xFF1565C0)),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    _titles[_currentIndex],
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ],
               ),
-              child: const Icon(Icons.school, size: 18, color: Color(0xFF1565C0)),
+              backgroundColor: const Color(0xFF1565C0),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Refresh badge',
+                  onPressed: _loadUnreadCount,
+                ),
+              ],
             ),
-            const SizedBox(width: 10),
-            Text(
-              _titles[_currentIndex],
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFF1565C0),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh badge',
-            onPressed: _loadUnreadCount,
-          ),
-        ],
-      ),
 
       // IndexedStack keeps all screens alive; state is preserved on tab switch.
       body: IndexedStack(
@@ -109,11 +115,16 @@ class _HomeScreenState extends State<HomeScreen> {
         onDestinationSelected: (index) {
           setState(() => _currentIndex = index);
           // Refresh the unread badge count when the Notifications tab is opened.
-          if (index == 3) _loadUnreadCount();
+          if (index == 4) _loadUnreadCount();
         },
         backgroundColor: Colors.white,
         indicatorColor: const Color(0xFF1565C0).withValues(alpha: 0.12),
         destinations: [
+          const NavigationDestination(
+            icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people, color: Color(0xFF1565C0)),
+            label: 'Students',
+          ),
           const NavigationDestination(
             icon: Icon(Icons.announcement_outlined),
             selectedIcon: Icon(Icons.announcement, color: Color(0xFF1565C0)),

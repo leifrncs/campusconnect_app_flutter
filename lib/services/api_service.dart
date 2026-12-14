@@ -3,6 +3,8 @@
 // Widgets never touch Dio directly — they call methods on ApiService().
 
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
@@ -17,13 +19,20 @@ import '../main.dart' show navigatorKey;
 // Runs on every error        → on 401, clears the token and sends the user to /login.
 
 class _AuthInterceptor extends Interceptor {
+  static const _secureStorage = FlutterSecureStorage();
+
   @override
   void onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
+    var token = prefs.getString('auth_token');
+    if (token == null) {
+      try {
+        token = await _secureStorage.read(key: 'auth_token');
+      } catch (_) {}
+    }
     if (token != null) {
       options.headers['Authorization'] = 'Bearer $token';
     }
@@ -37,12 +46,15 @@ class _AuthInterceptor extends Interceptor {
   ) async {
     if (err.response?.statusCode == 401) {
       // Token is expired or revoked — clear it and redirect to login.
+      try {
+        await _secureStorage.delete(key: 'auth_token');
+      } catch (_) {}
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('auth_token');
-      navigatorKey.currentState?.pushNamedAndRemoveUntil(
-        '/login',
-        (route) => false, // clear the entire navigation stack
-      );
+      final ctx = navigatorKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        GoRouter.of(ctx).go('/login');
+      }
     }
     handler.next(err); // pass error to the calling widget's catch block
   }

@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:go_router/go_router.dart';
 import '../services/auth_service.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -230,7 +231,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await AuthService().logout();
     } catch (_) {}
     if (context.mounted) {
-      Navigator.pushNamedAndRemoveUntil(context, '/login', (r) => false);
+      context.go('/login');
     }
   }
 }

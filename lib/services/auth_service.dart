@@ -4,19 +4,28 @@
 
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import '../main.dart' show navigatorKey;
 
 class _AuthInterceptor extends Interceptor {
+  static const _secureStorage = FlutterSecureStorage();
+
   @override
   void onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
+    var token = prefs.getString('auth_token');
+    if (token == null) {
+      try {
+        token = await _secureStorage.read(key: 'auth_token');
+      } catch (_) {}
+    }
     if (token != null) {
       options.headers['Authorization'] = 'Bearer $token';
     }
@@ -30,12 +39,15 @@ class _AuthInterceptor extends Interceptor {
   ) async {
     if (err.response?.statusCode == 401 &&
         !err.requestOptions.path.contains('/auth/login')) {
+      try {
+        await _secureStorage.delete(key: 'auth_token');
+      } catch (_) {}
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('auth_token');
-      navigatorKey.currentState?.pushNamedAndRemoveUntil(
-        '/login',
-        (route) => false,
-      );
+      final ctx = navigatorKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        GoRouter.of(ctx).go('/login');
+      }
     }
     handler.next(err);
   }
@@ -48,6 +60,7 @@ class AuthService {
     _init();
   }
 
+  static const _secureStorage = FlutterSecureStorage();
   late final Dio _dio;
 
   void _init() {
@@ -134,12 +147,19 @@ class AuthService {
 
   // ── HELPERS ──────────────────────────────────────────────────────
   Future<void> _saveAuthData(Map<String, dynamic> data) async {
+    final token = data['token'] as String;
+    try {
+      await _secureStorage.write(key: 'auth_token', value: token);
+    } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('auth_token', data['token'] as String);
+    await prefs.setString('auth_token', token);
     await prefs.setString('user_data', jsonEncode(data['user']));
   }
 
   Future<void> clearAuthData() async {
+    try {
+      await _secureStorage.delete(key: 'auth_token');
+    } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
     await prefs.remove('user_data');
