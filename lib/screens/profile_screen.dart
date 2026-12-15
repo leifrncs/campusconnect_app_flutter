@@ -1,13 +1,18 @@
-// lib/screens/profile_screen.dart
-// Profile screen: View + Edit + Logout — Module 14, Section 7.
-
-import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../services/auth_service.dart';
 
+import '../app/theme.dart';
+import '../services/auth_service.dart';
+import '../shared/widgets/app_pill_badge.dart';
+
+/// User profile screen supporting view, inline edit, and sign-out.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  /// When true (inside HomeScreen tab), omits the duplicate AppBar.
+  final bool embedded;
+
+  const ProfileScreen({super.key, this.embedded = false});
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -34,15 +39,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _loadUser() async {
-    // 1. Show cached data instantly (no spinner for the name/email)
     final cached = await AuthService().getCachedUser();
     if (cached != null && mounted) _applyUser(cached);
 
-    // 2. Refresh from API in background
     try {
       final fresh = await AuthService().getMe();
       if (mounted) _applyUser(fresh);
-    } on DioException catch (_) {} // silently fail — show cached data
+    } on DioException catch (_) {}
   }
 
   void _applyUser(Map<String, dynamic> user) {
@@ -75,8 +78,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } on DioException catch (e) {
       if (mounted) {
-        setState(() => _error =
-            e.response?.data?["message"] as String? ?? "Update failed.");
+        setState(
+          () => _error =
+              e.response?.data?['message'] as String? ?? 'Update failed.',
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -85,125 +90,221 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Profile'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        actions: [
-          if (!_isEditing)
-            IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: () => setState(() => _isEditing = true),
-            ),
-          if (_isEditing)
-            TextButton(
-              onPressed: _isSaving ? null : _saveProfile,
-              child: _isSaving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Save'),
-            ),
-          if (_isEditing)
-            TextButton(
-              onPressed: () => setState(() {
-                _isEditing = false;
-                _applyUser(_user ?? {});
-              }),
-              child: const Text('Cancel'),
-            ),
-        ],
-      ),
-      body: _user == null
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
+    final body = _user == null
+        ? const Center(child: CircularProgressIndicator())
+        : Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
                 children: [
-                  // Avatar
-                  CircleAvatar(
-                    radius: 48,
-                    backgroundColor: const Color(0xFF1565C0),
-                    child: Text(
-                      (_user!['name'] as String? ?? '?').isNotEmpty
-                          ? (_user!['name'] as String)[0].toUpperCase()
-                          : '?',
-                      style: const TextStyle(fontSize: 40, color: Colors.white),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _user!['role'] as String? ?? 'student',
-                    style: const TextStyle(
-                      color: Colors.grey,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
+                  _buildHeaderCard(),
+                  const SizedBox(height: 16),
                   if (_error != null)
                     Container(
-                      width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
                         color: Colors.red.shade50,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.red.shade200),
                       ),
                       child: Text(
                         _error!,
                         style: const TextStyle(color: Colors.red),
                       ),
                     ),
-                  // Fields
-                  TextFormField(
-                    controller: _nameController,
-                    enabled: _isEditing,
-                    decoration: const InputDecoration(
-                      labelText: 'Name',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    key: Key(_user!['email'] as String? ?? ''),
-                    initialValue: _user!['email'] as String? ?? '',
-                    enabled: false, // email cannot be changed
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _studentIdController,
-                    enabled: _isEditing,
-                    decoration: const InputDecoration(
-                      labelText: 'Student ID',
-                      prefixIcon: Icon(Icons.badge_outlined),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  // Logout button
+                  _buildDetailsCard(),
+                  const SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
                       onPressed: () => _handleLogout(context),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: const BorderSide(color: Colors.red),
+                        foregroundColor: Colors.red.shade700,
+                        side: BorderSide(color: Colors.red.shade200),
+                        backgroundColor: Colors.red.shade50.withValues(alpha: 0.4),
                       ),
-                      icon: const Icon(Icons.logout),
+                      icon: const Icon(Icons.logout_rounded),
                       label: const Text('Sign Out'),
                     ),
                   ),
                 ],
               ),
             ),
+          );
+
+    if (widget.embedded) return body;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Profile'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
+      ),
+      body: body,
+    );
+  }
+
+  Widget _buildHeaderCard() {
+    final name = _user!['name'] as String? ?? 'User';
+    final email = _user!['email'] as String? ?? '';
+    final role = (_user!['role'] as String? ?? 'student').toUpperCase();
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppTheme.primarySoft, width: 3),
+                  ),
+                  child: CircleAvatar(
+                    radius: 32,
+                    backgroundColor: AppTheme.primary,
+                    child: Text(
+                      initial,
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        email,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.mutedInk,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      AppPillBadge(
+                        label: role,
+                        color: AppTheme.primary,
+                        icon: Icons.verified_user_outlined,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (!_isEditing)
+                  FilledButton.tonalIcon(
+                    onPressed: () => setState(() => _isEditing = true),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('Edit Profile'),
+                  )
+                else ...[
+                  TextButton(
+                    onPressed: _isSaving
+                        ? null
+                        : () => setState(() {
+                              _isEditing = false;
+                              _error = null;
+                              _applyUser(_user ?? {});
+                            }),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: _isSaving ? null : _saveProfile,
+                    icon: _isSaving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.check_rounded, size: 18),
+                    label: const Text('Save'),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailsCard() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Account Information',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.ink,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _nameController,
+              enabled: _isEditing,
+              decoration: const InputDecoration(
+                labelText: 'Name',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              key: Key(_user!['email'] as String? ?? ''),
+              initialValue: _user!['email'] as String? ?? '',
+              enabled: false,
+              decoration: const InputDecoration(
+                labelText: 'Email',
+                prefixIcon: Icon(Icons.email_outlined),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _studentIdController,
+              enabled: _isEditing,
+              decoration: const InputDecoration(
+                labelText: 'Student ID',
+                prefixIcon: Icon(Icons.badge_outlined),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

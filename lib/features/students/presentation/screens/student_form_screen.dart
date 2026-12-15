@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../domain/entities/student.dart';
 import '../providers/student_provider.dart';
@@ -135,103 +136,133 @@ class _StudentFormScreenState extends ConsumerState<StudentFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit Student' : 'New Student'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Full Name *',
-                  prefixIcon: Icon(Icons.person_outline),
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.words,
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Name is required.' : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _emailCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Email Address *',
-                  prefixIcon: Icon(Icons.email_outlined),
-                  border: OutlineInputBorder(),
-                ),
-                keyboardType: TextInputType.emailAddress,
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return 'Email is required.';
-                  }
-                  if (!RegExp(r'^[\w.+-]+@[\w-]+\.[\w.]+$')
-                      .hasMatch(v.trim())) {
-                    return 'Enter a valid email.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _courseCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Course *',
-                  prefixIcon: Icon(Icons.school_outlined),
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.characters,
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Course is required.'
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<int>(
-                initialValue: _yearLevel,
-                decoration: const InputDecoration(
-                  labelText: 'Year Level *',
-                  prefixIcon: Icon(Icons.format_list_numbered),
-                  border: OutlineInputBorder(),
-                ),
-                items: List.generate(
-                  5,
-                  (i) =>
-                      DropdownMenuItem(value: i + 1, child: Text('Year ${i + 1}')),
-                ),
-                onChanged: (v) {
-                  if (v != null) setState(() => _yearLevel = v);
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _snumCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Student Number (optional)',
-                  prefixIcon: Icon(Icons.badge_outlined),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 32),
-              FilledButton.icon(
-                onPressed: _isSaving ? null : () => _submit(targetId),
-                icon: _isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        _isEdit
+                            ? 'Update Student Information'
+                            : 'Student Registration',
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink,
                         ),
-                      )
-                    : Icon(_isEdit ? Icons.save_outlined : Icons.add),
-                label: Text(_isEdit ? 'Save Changes' : 'Create Student'),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Fields marked with * are required.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.mutedInk,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      TextFormField(
+                        controller: _nameCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Full Name *',
+                          prefixIcon: Icon(Icons.person_outline),
+                        ),
+                        textCapitalization: TextCapitalization.words,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Name is required.'
+                            : null,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _emailCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Email Address *',
+                          prefixIcon: Icon(Icons.email_outlined),
+                        ),
+                        keyboardType: TextInputType.emailAddress,
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) {
+                            return 'Email is required.';
+                          }
+                          if (!RegExp(r'^[\w.+-]+@[\w-]+\.[\w.]+$')
+                              .hasMatch(v.trim())) {
+                            return 'Enter a valid email.';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _courseCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Course *',
+                          prefixIcon: Icon(Icons.school_outlined),
+                        ),
+                        textCapitalization: TextCapitalization.characters,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Course is required.'
+                            : null,
+                      ),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<int>(
+                        initialValue: _yearLevel,
+                        decoration: const InputDecoration(
+                          labelText: 'Year Level *',
+                          prefixIcon: Icon(Icons.format_list_numbered),
+                        ),
+                        items: List.generate(
+                          5,
+                          (i) => DropdownMenuItem(
+                            value: i + 1,
+                            child: Text('Year ${i + 1}'),
+                          ),
+                        ),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _yearLevel = v);
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _snumCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Student Number (optional)',
+                          prefixIcon: Icon(Icons.badge_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      FilledButton.icon(
+                        onPressed: _isSaving ? null : () => _submit(targetId),
+                        icon: _isSaving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Icon(_isEdit ? Icons.save_outlined : Icons.add),
+                        label: Text(
+                          _isEdit ? 'Save Changes' : 'Create Student',
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

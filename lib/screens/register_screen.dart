@@ -1,9 +1,8 @@
-// lib/screens/register_screen.dart
-// Registration screen implementation — Module 14, Section 5.
-
-import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
+import '../app/theme.dart';
 import '../services/auth_service.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -32,7 +31,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _emailController,
       _passwordController,
       _confirmController,
-      _studentIdController
+      _studentIdController,
     ]) {
       c.dispose();
     }
@@ -62,13 +61,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (mounted) {
         if (e.response?.statusCode == 422) {
           final raw = e.response?.data['errors'] as Map? ?? {};
-          setState(() => _fieldErrors = raw.map((k, v) =>
-              MapEntry(k.toString(), (v as List).first.toString())));
+          setState(
+            () => _fieldErrors = raw.map(
+              (k, v) => MapEntry(k.toString(), (v as List).first.toString()),
+            ),
+          );
         } else if (e.type == DioExceptionType.connectionError) {
           setState(() => _generalError = 'No internet connection.');
         } else {
-          setState(() => _generalError = e.response?.data['message'] as String? ??
-              'Registration failed.');
+          setState(
+            () => _generalError = e.response?.data['message'] as String? ??
+                'Registration failed.',
+          );
         }
       }
     } finally {
@@ -93,8 +97,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon),
-        border: const OutlineInputBorder(),
-        errorText: serverError ?? _fieldErrors[label.toLowerCase().replaceAll(" ", "_")],
+        errorText: serverError ??
+            _fieldErrors[label.toLowerCase().replaceAll(' ', '_')],
         suffixIcon: toggleObscure != null
             ? IconButton(
                 icon: Icon(
@@ -113,123 +117,167 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Account')),
+      appBar: AppBar(
+        title: const Text('Create Account'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
+      ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              if (_generalError != null)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.red.shade200),
-                  ),
-                  child: Text(
-                    _generalError!,
-                    style: const TextStyle(color: Colors.red),
-                  ),
-                ),
-              Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    _field(
-                      ctrl: _nameController,
-                      label: "Name",
-                      icon: Icons.person_outline,
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Name is required'
-                          : null,
-                      serverError: _fieldErrors["name"],
-                    ),
-                    const SizedBox(height: 14),
-                    _field(
-                      ctrl: _emailController,
-                      label: "Email",
-                      icon: Icons.email_outlined,
-                      type: TextInputType.emailAddress,
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return 'Email is required';
-                        }
-                        if (!v.contains('@')) return 'Enter a valid email';
-                        return null;
-                      },
-                      serverError: _fieldErrors["email"],
-                    ),
-                    const SizedBox(height: 14),
-                    _field(
-                      ctrl: _passwordController,
-                      label: "Password",
-                      icon: Icons.lock_outlined,
-                      obscure: _obscurePassword,
-                      toggleObscure: () =>
-                          setState(() => _obscurePassword = !_obscurePassword),
-                      validator: (v) {
-                        if (v == null || v.isEmpty) return 'Password is required';
-                        if (v.length < 8) return 'Minimum 8 characters';
-                        return null;
-                      },
-                      serverError: _fieldErrors["password"],
-                    ),
-                    const SizedBox(height: 14),
-                    _field(
-                      ctrl: _confirmController,
-                      label: "Confirm Password",
-                      icon: Icons.lock_outlined,
-                      obscure: _obscureConfirm,
-                      toggleObscure: () =>
-                          setState(() => _obscureConfirm = !_obscureConfirm),
-                      validator: (v) => v != _passwordController.text
-                          ? 'Passwords do not match'
-                          : null,
-                      serverError: _fieldErrors["password_confirmation"],
-                    ),
-                    const SizedBox(height: 14),
-                    _field(
-                      ctrl: _studentIdController,
-                      label: "Student ID (optional)",
-                      icon: Icons.badge_outlined,
-                      serverError: _fieldErrors["student_id"],
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _handleRegister,
-                        child: _isLoading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text(
-                                'Create Account',
-                                style: TextStyle(fontSize: 16),
-                              ),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Join CampusConnect',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Create your student account to get started.',
+                        style: TextStyle(color: AppTheme.mutedInk, fontSize: 13),
+                      ),
+                      const SizedBox(height: 20),
+                      if (_generalError != null)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.red.shade200),
+                          ),
+                          child: Text(
+                            _generalError!,
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      Form(
+                        key: _formKey,
+                        child: Column(
+                          children: [
+                            _field(
+                              ctrl: _nameController,
+                              label: 'Name',
+                              icon: Icons.person_outline,
+                              validator: (v) =>
+                                  (v == null || v.trim().isEmpty)
+                                      ? 'Name is required'
+                                      : null,
+                              serverError: _fieldErrors['name'],
+                            ),
+                            const SizedBox(height: 14),
+                            _field(
+                              ctrl: _emailController,
+                              label: 'Email',
+                              icon: Icons.email_outlined,
+                              type: TextInputType.emailAddress,
+                              validator: (v) {
+                                if (v == null || v.trim().isEmpty) {
+                                  return 'Email is required';
+                                }
+                                if (!v.contains('@')) {
+                                  return 'Enter a valid email';
+                                }
+                                return null;
+                              },
+                              serverError: _fieldErrors['email'],
+                            ),
+                            const SizedBox(height: 14),
+                            _field(
+                              ctrl: _passwordController,
+                              label: 'Password',
+                              icon: Icons.lock_outlined,
+                              obscure: _obscurePassword,
+                              toggleObscure: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                              validator: (v) {
+                                if (v == null || v.isEmpty) {
+                                  return 'Password is required';
+                                }
+                                if (v.length < 8) {
+                                  return 'Minimum 8 characters';
+                                }
+                                return null;
+                              },
+                              serverError: _fieldErrors['password'],
+                            ),
+                            const SizedBox(height: 14),
+                            _field(
+                              ctrl: _confirmController,
+                              label: 'Confirm Password',
+                              icon: Icons.lock_outlined,
+                              obscure: _obscureConfirm,
+                              toggleObscure: () => setState(
+                                () => _obscureConfirm = !_obscureConfirm,
+                              ),
+                              validator: (v) => v != _passwordController.text
+                                  ? 'Passwords do not match'
+                                  : null,
+                              serverError:
+                                  _fieldErrors['password_confirmation'],
+                            ),
+                            const SizedBox(height: 14),
+                            _field(
+                              ctrl: _studentIdController,
+                              label: 'Student ID (optional)',
+                              icon: Icons.badge_outlined,
+                              serverError: _fieldErrors['student_id'],
+                            ),
+                            const SizedBox(height: 24),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                onPressed: _isLoading ? null : _handleRegister,
+                                child: _isLoading
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Text('Create Account'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            'Already have an account? ',
+                            style: TextStyle(color: AppTheme.mutedInk),
+                          ),
+                          TextButton(
+                            onPressed: () => context.pop(),
+                            child: const Text('Log In'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Already have an account? '),
-                  TextButton(
-                    onPressed: () => context.pop(),
-                    child: const Text('Log In'),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),

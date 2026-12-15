@@ -1,10 +1,8 @@
-// lib/screens/splash_screen.dart
-// Session restore on startup — Module 14, Section 3.
-
-import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../app/theme.dart';
 import '../core/storage/token_storage.dart';
 import '../services/auth_service.dart';
 
@@ -26,23 +24,19 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _checkAuthStatus() async {
     final token = await TokenStorage.readToken();
 
-    // No token → go straight to login
     if (token == null || token.isEmpty) {
       _goTo('/login');
       return;
     }
 
-    // Token exists → verify it with /me
     try {
-      await AuthService().getMe(); // updates "user_data" cache on success
+      await AuthService().getMe();
       _goTo('/home');
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
-        // Token is expired/revoked — clear it and go to login
         await TokenStorage.deleteToken();
         _goTo('/login');
       } else {
-        // Network error — show retry
         if (mounted) setState(() => _error = 'Cannot connect to server.');
       }
     }
@@ -56,36 +50,56 @@ class _SplashScreenState extends State<SplashScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // App logo / branding
-            const Icon(Icons.school, size: 80, color: Color(0xFF1565C0)),
-            const SizedBox(height: 16),
-            const Text(
-              'CampusConnect',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1565C0),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 84,
+                height: 84,
+                decoration: BoxDecoration(
+                  color: AppTheme.primarySoft,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: const Icon(
+                  Icons.school_rounded,
+                  size: 46,
+                  color: AppTheme.primary,
+                ),
               ),
-            ),
-            const SizedBox(height: 48),
-            if (_error == null)
-              const CircularProgressIndicator()
-            else ...[
-              Text(_error!, style: const TextStyle(color: Colors.grey)),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: () {
-                  setState(() => _error = null);
-                  _checkAuthStatus();
-                },
-                icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
+              const SizedBox(height: 20),
+              const Text(
+                'CampusConnect',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: AppTheme.ink,
+                ),
               ),
+              const SizedBox(height: 6),
+              const Text(
+                'Student Portal & Directory',
+                style: TextStyle(color: AppTheme.mutedInk, fontSize: 14),
+              ),
+              const SizedBox(height: 40),
+              if (_error == null)
+                const CircularProgressIndicator()
+              else ...[
+                Text(_error!, style: const TextStyle(color: AppTheme.mutedInk)),
+                const SizedBox(height: 16),
+                FilledButton.tonalIcon(
+                  onPressed: () {
+                    setState(() => _error = null);
+                    _checkAuthStatus();
+                  },
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Retry'),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

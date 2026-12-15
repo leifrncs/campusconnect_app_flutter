@@ -55,7 +55,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/students',
-        builder: (_, _) => const StudentListScreen(),
+        builder: (_, state) => StudentListScreen(
+          autoFocusSearch: state.uri.queryParameters['focus'] == '1',
+        ),
         routes: [
           GoRoute(
             path: 'create',

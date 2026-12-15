@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'router.dart';
+import 'theme.dart';
 
 /// Root CampusConnect application widget wired with Riverpod and GoRouter.
 class CampusConnectApp extends ConsumerWidget {
@@ -13,10 +14,7 @@ class CampusConnectApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'CampusConnect',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light,
       routerConfig: router,
     );
   }

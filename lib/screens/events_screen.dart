@@ -1,13 +1,14 @@
-// lib/screens/events_screen.dart
-// Displays live events from GET /api/v1/events with RSVP functionality.
-// RSVP button shows per-event spinner; refreshes list after RSVP.
-
-import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 
-import '../services/api_service.dart';
+import '../app/theme.dart';
+import '../core/network/dio_client.dart';
 import '../models/event.dart';
+import '../services/api_service.dart';
+import '../shared/widgets/app_pill_badge.dart';
+import '../shared/widgets/empty_state.dart';
 
+/// Displays live events from GET /api/v1/events with RSVP functionality.
 class EventsScreen extends StatefulWidget {
   const EventsScreen({super.key});
 
@@ -19,7 +20,6 @@ class _EventsScreenState extends State<EventsScreen> {
   bool _isLoading = true;
   String? _error;
   List<Event> _events = [];
-  // Tracks which event IDs have an RSVP in progress
   final Set<int> _rsvpInProgress = {};
 
   @override
@@ -43,7 +43,7 @@ class _EventsScreenState extends State<EventsScreen> {
     } on DioException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = _friendlyError(e);
+        _error = DioClient.mapError(e).message;
         _isLoading = false;
       });
     }
@@ -56,11 +56,11 @@ class _EventsScreenState extends State<EventsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('✅ RSVP confirmed for "${event.title}"!'),
-          backgroundColor: Colors.green,
+          content: Text('RSVP confirmed for "${event.title}"!'),
+          backgroundColor: Colors.green.shade700,
         ),
       );
-      _loadEvents(); // refresh to show updated rsvp_count
+      _loadEvents();
     } on DioException catch (e) {
       if (!mounted) return;
       final msg = e.response?.data?['message'] as String? ?? 'RSVP failed.';
@@ -72,53 +72,37 @@ class _EventsScreenState extends State<EventsScreen> {
     }
   }
 
-  String _friendlyError(DioException e) {
-    if (e.type == DioExceptionType.connectionError) {
-      return 'No internet connection. Check your WiFi.';
-    }
-    if (e.response != null) {
-      return e.response!.data?['message'] as String? ??
-          'Server error (${e.response!.statusCode}).';
-    }
-    return 'Connection failed. Please try again.';
-  }
-
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off, size: 64, color: Colors.grey),
-              const SizedBox(height: 16),
-              Text(_error!, textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.grey)),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: _loadEvents,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
-              ),
-            ],
-          ),
+      return EmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: 'Could not load events',
+        subtitle: _error!,
+        action: FilledButton.tonalIcon(
+          onPressed: _loadEvents,
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Retry'),
         ),
       );
     }
     if (_events.isEmpty) {
-      return const Center(child: Text('No upcoming events.'));
+      return const EmptyState(
+        icon: Icons.event_outlined,
+        title: 'No upcoming events',
+        subtitle: 'Check back later for campus activities.',
+      );
     }
 
     return RefreshIndicator(
       onRefresh: _loadEvents,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(8),
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
         itemCount: _events.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (ctx, i) => _EventCard(
           event: _events[i],
           rsvpInProgress: _rsvpInProgress.contains(_events[i].id),
@@ -128,8 +112,6 @@ class _EventsScreenState extends State<EventsScreen> {
     );
   }
 }
-
-// ── Event Card ─────────────────────────────────────────────────────────────────
 
 class _EventCard extends StatelessWidget {
   const _EventCard({
@@ -148,21 +130,17 @@ class _EventCard extends StatelessWidget {
     final capacityPercent =
         e.capacity > 0 ? (e.rsvpCount / e.capacity).clamp(0.0, 1.0) : 0.0;
     final progressColor = capacityPercent > 0.8
-        ? Colors.red
+        ? Colors.red.shade600
         : capacityPercent > 0.5
-            ? Colors.orange
-            : Colors.green;
+            ? Colors.orange.shade600
+            : Colors.green.shade600;
 
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      elevation: 2,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Title + free/paid badge
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -170,73 +148,36 @@ class _EventCard extends StatelessWidget {
                   child: Text(
                     e.title,
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: e.isFree ? Colors.green.shade50 : Colors.amber.shade50,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: e.isFree ? Colors.green : Colors.amber,
-                    ),
-                  ),
-                  child: Text(
-                    e.isFree ? 'FREE' : 'PAID',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: e.isFree ? Colors.green : Colors.amber.shade800,
-                    ),
-                  ),
+                AppPillBadge(
+                  label: e.isFree ? 'FREE' : 'PAID',
+                  color: e.isFree ? Colors.green.shade700 : Colors.amber.shade800,
                 ),
               ],
             ),
             const SizedBox(height: 6),
-
-            // Description
             Text(
               e.description,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.black54, height: 1.4),
+              style: const TextStyle(color: AppTheme.mutedInk, height: 1.4),
             ),
-            const SizedBox(height: 10),
-
-            // Date + location
-            Row(
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 6,
               children: [
-                const Icon(Icons.calendar_today, size: 14, color: Colors.grey),
-                const SizedBox(width: 4),
-                Text(e.date, style: const TextStyle(fontSize: 13)),
-                const SizedBox(width: 6),
-                const Text('·', style: TextStyle(color: Colors.grey)),
-                const SizedBox(width: 6),
-                const Icon(Icons.access_time, size: 14, color: Colors.grey),
-                const SizedBox(width: 4),
-                Text(e.timeStart, style: const TextStyle(fontSize: 13)),
+                _meta(Icons.calendar_today_outlined, '${e.date} · ${e.timeStart}'),
+                _meta(Icons.location_on_outlined, e.location),
               ],
             ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(Icons.location_on, size: 14, color: Colors.grey),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    e.location,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            // Capacity bar
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
@@ -245,47 +186,42 @@ class _EventCard extends StatelessWidget {
                     children: [
                       Text(
                         '${e.rsvpCount} / ${e.capacity} RSVPs',
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.mutedInk,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       LinearProgressIndicator(
                         value: capacityPercent,
-                        backgroundColor: Colors.grey.shade200,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(progressColor),
-                        minHeight: 6,
-                        borderRadius: BorderRadius.circular(4),
+                        backgroundColor: AppTheme.border,
+                        valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+                        minHeight: 7,
+                        borderRadius: BorderRadius.circular(6),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                // RSVP button
+                const SizedBox(width: 14),
                 if (e.isFull)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Text('Full',
-                        style: TextStyle(color: Colors.grey)),
+                  AppPillBadge(
+                    label: 'Full',
+                    color: AppTheme.mutedInk,
                   )
                 else
-                  ElevatedButton(
+                  FilledButton(
                     onPressed: rsvpInProgress ? null : onRsvp,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1565C0),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 10,
                       ),
                     ),
                     child: rsvpInProgress
                         ? const SizedBox(
-                            width: 18,
-                            height: 18,
+                            width: 16,
+                            height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
                               color: Colors.white,
@@ -300,4 +236,19 @@ class _EventCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _meta(IconData icon, String text) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: AppTheme.mutedInk),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              text,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, color: Color(0xFF334155)),
+            ),
+          ),
+        ],
+      );
 }

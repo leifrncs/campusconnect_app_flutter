@@ -1,17 +1,16 @@
-// lib/screens/home_screen.dart
-// Main navigation shell with NavigationBar (Material 3).
-// Hosts the five feature screens (including Profile from Module 14).
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../app/theme.dart';
 import '../services/api_service.dart';
 import 'announcements_screen.dart';
 import 'events_screen.dart';
-import 'schedule_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
+import 'schedule_screen.dart';
 
+/// Main navigation shell with Material 3 NavigationBar.
+/// Hosts the five CampusConnect tabs and quick student search in the AppBar.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -64,7 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const EventsScreen(),
       const ScheduleScreen(),
       NotificationsScreen(onNotificationRead: _onNotificationRead),
-      const ProfileScreen(),
+      const ProfileScreen(embedded: true),
     ];
 
     return Scaffold(
@@ -72,90 +71,90 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Row(
           children: [
             Container(
-              width: 28,
-              height: 28,
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(6),
+                color: AppTheme.primarySoft,
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.school, size: 18, color: Color(0xFF1565C0)),
+              child: const Icon(
+                Icons.school_rounded,
+                size: 20,
+                color: AppTheme.primary,
+              ),
             ),
-            const SizedBox(width: 10),
-            Text(
-              _titles[_currentIndex],
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+            const SizedBox(width: 12),
+            Text(_titles[_currentIndex]),
           ],
         ),
-        backgroundColor: const Color(0xFF1565C0),
-        foregroundColor: Colors.white,
-        elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.people_outline),
-            tooltip: 'Students',
-            onPressed: () => context.push('/students'),
+            icon: const Icon(Icons.search_rounded),
+            tooltip: 'Search students',
+            onPressed: () => context.push('/students?focus=1'),
           ),
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh badge',
             onPressed: _loadUnreadCount,
           ),
+          const SizedBox(width: 4),
         ],
       ),
-
-      // IndexedStack keeps all screens alive; state is preserved on tab switch.
       body: IndexedStack(
         index: _currentIndex,
         children: screens,
       ),
-
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() => _currentIndex = index);
-          // Refresh the unread badge count when the Notifications tab is opened.
-          if (index == 3) _loadUnreadCount();
-        },
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFF1565C0).withValues(alpha: 0.12),
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.announcement_outlined),
-            selectedIcon: Icon(Icons.announcement, color: Color(0xFF1565C0)),
-            label: 'Announcements',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.event_outlined),
-            selectedIcon: Icon(Icons.event, color: Color(0xFF1565C0)),
-            label: 'Events',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.calendar_view_week_outlined),
-            selectedIcon:
-                Icon(Icons.calendar_view_week, color: Color(0xFF1565C0)),
-            label: 'Schedule',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: _unreadCount > 0,
-              label: Text('$_unreadCount'),
-              child: const Icon(Icons.notifications_outlined),
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppTheme.border)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (index) {
+            setState(() => _currentIndex = index);
+            if (index == 3) _loadUnreadCount();
+          },
+          destinations: [
+            const NavigationDestination(
+              icon: Icon(Icons.campaign_outlined),
+              selectedIcon: Icon(Icons.campaign_rounded),
+              label: 'News',
             ),
-            selectedIcon: Badge(
-              isLabelVisible: _unreadCount > 0,
-              label: Text('$_unreadCount'),
-              child:
-                  const Icon(Icons.notifications, color: Color(0xFF1565C0)),
+            const NavigationDestination(
+              icon: Icon(Icons.event_outlined),
+              selectedIcon: Icon(Icons.event_rounded),
+              label: 'Events',
             ),
-            label: 'Notifications',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person, color: Color(0xFF1565C0)),
-            label: 'Profile',
-          ),
-        ],
+            const NavigationDestination(
+              icon: Icon(Icons.calendar_view_week_outlined),
+              selectedIcon: Icon(Icons.calendar_view_week_rounded),
+              label: 'Schedule',
+            ),
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: _unreadCount > 0,
+                label: Text('$_unreadCount'),
+                child: const Icon(Icons.notifications_outlined),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: _unreadCount > 0,
+                label: Text('$_unreadCount'),
+                child: const Icon(Icons.notifications_rounded),
+              ),
+              label: 'Alerts',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Profile',
+            ),
+          ],
+        ),
       ),
     );
   }

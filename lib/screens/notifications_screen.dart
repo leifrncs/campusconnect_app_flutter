@@ -1,16 +1,14 @@
-// lib/screens/notifications_screen.dart
-// Shows live notifications from GET /api/v1/notifications.
-// Features: unread count in AppBar, optimistic mark-as-read, badge callback.
-
-import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 
-import '../services/api_service.dart';
+import '../app/theme.dart';
+import '../core/network/dio_client.dart';
 import '../models/notification.dart';
+import '../services/api_service.dart';
+import '../shared/widgets/empty_state.dart';
 
+/// Shows live notifications from GET /api/v1/notifications.
 class NotificationsScreen extends StatefulWidget {
-  /// Called after a notification is successfully marked as read,
-  /// so the HomeScreen can decrement its badge counter.
   final VoidCallback? onNotificationRead;
 
   const NotificationsScreen({super.key, this.onNotificationRead});
@@ -44,23 +42,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .toList();
       setState(() {
         _notifications = list;
-        // Use the server-provided count, NOT _notifications.length
-        // (filters may be active that exclude some items)
         _unreadCount = result['unread_count'] as int? ?? 0;
         _isLoading = false;
       });
     } on DioException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = _friendlyError(e);
+        _error = DioClient.mapError(e).message;
         _isLoading = false;
       });
     }
   }
 
-  /// Marks [n] as read — optimistic UI: updates local list without re-fetching.
   Future<void> _markAsRead(AppNotification n) async {
-    if (n.isRead) return; // already read — nothing to do
+    if (n.isRead) return;
     try {
       await ApiService().markNotificationRead(n.id);
       if (!mounted) return;
@@ -72,17 +67,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           _unreadCount = (_unreadCount - 1).clamp(0, 9999);
         }
       });
-      widget.onNotificationRead?.call(); // update HomeScreen badge
+      widget.onNotificationRead?.call();
     } on DioException catch (e) {
       if (!mounted) return;
       final msg =
           e.response?.data?['message'] as String? ?? 'Failed to mark as read.';
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(msg)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
   }
 
-  /// Deletes [n] — removes from local list immediately.
   Future<void> _delete(AppNotification n) async {
     try {
       await ApiService().deleteNotification(n.id);
@@ -96,34 +89,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       });
     } on DioException catch (e) {
       if (!mounted) return;
-      final msg =
-          e.response?.data?['message'] as String? ?? 'Failed to delete.';
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(msg)));
+      final msg = e.response?.data?['message'] as String? ?? 'Failed to delete.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
-  }
-
-  String _friendlyError(DioException e) {
-    if (e.type == DioExceptionType.connectionError) {
-      return 'No internet connection. Check your WiFi.';
-    }
-    if (e.response != null) {
-      return e.response!.data?['message'] as String? ??
-          'Server error (${e.response!.statusCode}).';
-    }
-    return 'Connection failed. Please try again.';
   }
 
   Color _typeColor(String type) {
     switch (type) {
       case 'announcement':
-        return Colors.blue;
+        return AppTheme.primary;
       case 'event':
-        return Colors.green;
+        return Colors.green.shade600;
       case 'schedule':
-        return Colors.orange;
+        return Colors.orange.shade600;
       default:
-        return Colors.purple;
+        return Colors.indigo;
     }
   }
 
@@ -134,74 +114,64 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
 
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off, size: 64, color: Colors.grey),
-              const SizedBox(height: 16),
-              Text(_error!, textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.grey)),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: _loadNotifications,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
-              ),
-            ],
-          ),
+      return EmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: 'Could not load notifications',
+        subtitle: _error!,
+        action: FilledButton.tonalIcon(
+          onPressed: _loadNotifications,
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Retry'),
         ),
       );
     }
 
     if (_notifications.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.notifications_none, size: 64, color: Colors.grey.shade300),
-            const SizedBox(height: 12),
-            const Text('No notifications yet.',
-                style: TextStyle(color: Colors.grey)),
-          ],
-        ),
+      return const EmptyState(
+        icon: Icons.notifications_none_rounded,
+        title: 'No notifications yet',
+        subtitle: 'You are all caught up.',
       );
     }
 
     return RefreshIndicator(
       onRefresh: _loadNotifications,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.all(16),
         itemCount: _notifications.length,
-        separatorBuilder: (_, idx) => const Divider(height: 1, indent: 70),
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (ctx, i) {
           final n = _notifications[i];
+          final color = _typeColor(n.type);
           return Dismissible(
             key: ValueKey(n.id),
             direction: DismissDirection.endToStart,
             background: Container(
               alignment: Alignment.centerRight,
               padding: const EdgeInsets.only(right: 20),
-              color: Colors.red.shade400,
+              decoration: BoxDecoration(
+                color: Colors.red.shade400,
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: const Icon(Icons.delete_outline, color: Colors.white),
             ),
             confirmDismiss: (_) async {
               final confirmed = await showDialog<bool>(
                 context: context,
-                builder: (_) => AlertDialog(
+                builder: (dialogCtx) => AlertDialog(
                   title: const Text('Delete notification?'),
                   content: const Text('This action cannot be undone.'),
                   actions: [
                     TextButton(
-                      onPressed: () => Navigator.pop(context, false),
+                      onPressed: () => Navigator.pop(dialogCtx, false),
                       child: const Text('Cancel'),
                     ),
                     TextButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Delete',
-                          style: TextStyle(color: Colors.red)),
+                      onPressed: () => Navigator.pop(dialogCtx, true),
+                      child: const Text(
+                        'Delete',
+                        style: TextStyle(color: Colors.red),
+                      ),
                     ),
                   ],
                 ),
@@ -209,44 +179,70 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               return confirmed == true;
             },
             onDismissed: (_) => _delete(n),
-            child: ListTile(
-              tileColor: n.isRead ? null : Colors.blue.shade50,
-              leading: CircleAvatar(
-                backgroundColor: _typeColor(n.type).withValues(alpha: 0.12),
-                child: Icon(
-                  n.isRead ? Icons.notifications_none : Icons.notifications_active,
-                  color: _typeColor(n.type),
-                  size: 20,
+            child: Card(
+              color: n.isRead
+                  ? AppTheme.surface
+                  : AppTheme.primarySoft.withValues(alpha: 0.35),
+              child: ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
-              ),
-              title: Text(
-                n.title,
-                style: TextStyle(
-                  fontWeight:
-                      n.isRead ? FontWeight.normal : FontWeight.bold,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
                 ),
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    n.message,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(height: 1.3),
+                leading: CircleAvatar(
+                  backgroundColor: color.withValues(alpha: 0.12),
+                  child: Icon(
+                    n.isRead
+                        ? Icons.notifications_none_rounded
+                        : Icons.notifications_active_rounded,
+                    color: color,
+                    size: 20,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    n.createdAt.substring(0, 16).replaceAll('T', ' '),
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+                title: Text(
+                  n.title,
+                  style: TextStyle(
+                    fontWeight: n.isRead ? FontWeight.w600 : FontWeight.w700,
+                    color: AppTheme.ink,
                   ),
-                ],
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 3),
+                    Text(
+                      n.message,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        height: 1.35,
+                        color: AppTheme.mutedInk,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      n.createdAt.length >= 16
+                          ? n.createdAt.substring(0, 16).replaceAll('T', ' ')
+                          : n.createdAt,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppTheme.mutedInk,
+                      ),
+                    ),
+                  ],
+                ),
+                trailing: n.isRead
+                    ? null
+                    : const Icon(
+                        Icons.circle,
+                        color: AppTheme.primary,
+                        size: 10,
+                      ),
+                onTap: () => _markAsRead(n),
+                isThreeLine: true,
               ),
-              trailing: n.isRead
-                  ? null
-                  : const Icon(Icons.circle, color: Colors.blue, size: 10),
-              onTap: () => _markAsRead(n),
-              isThreeLine: true,
             ),
           );
         },
