@@ -18,6 +18,7 @@ class AppConfig {
 
   static const String baseUrl = String.fromEnvironment(
     'BASE_URL',
-    defaultValue: 'http://localhost:8000/api/v1',
+    defaultValue: 'https://campusconnect-api-mag8.onrender.com/api/v1',
   );
 }
+
